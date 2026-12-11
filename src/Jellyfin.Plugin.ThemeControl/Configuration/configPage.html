@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <title>Theme Control 設定</title>
+</head>
+<body>
+    <div id="ThemeControlConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="ThemeControlConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">Theme Control — 主題曲播放與懸浮控制設定</h2>
+                    </div>
+
+                    <div class="verticalSection">
+                        <p class="fieldDescription">
+                            瀏覽具有主題曲（<code>theme.mp3</code> 或 <code>theme-music/</code>）的項目詳情頁時自動播放背景音樂，
+                            並於畫面角落顯示可收合的懸浮小控制元件。同系列（影集、季、單集）切換時會無縫續播，播放正片或離開項目時自動淡出停止。
+                        </p>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="Enabled" type="checkbox" is="emby-checkbox" />
+                            <span>啟用 Theme Control 主題曲播放與懸浮控制元件</span>
+                        </label>
+                        <div class="fieldDescription">關閉後將停止注入前端播放器與懸浮元件，恢復 Jellyfin 預設行為。</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AutoPlay" type="checkbox" is="emby-checkbox" />
+                            <span>預設自動播放主題曲</span>
+                        </label>
+                        <div class="fieldDescription">進入有主題曲的詳情頁時自動開始播放（個別使用者仍可在懸浮控制元件上自行開關並記住於瀏覽器）。</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="InheritFromParent" type="checkbox" is="emby-checkbox" />
+                            <span>同系列繼承父層主題曲並無縫續播</span>
+                        </label>
+                        <div class="fieldDescription">開啟後，瀏覽季或單集時會繼承所屬影集的主題曲，並在同系列頁面間無縫續播。</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="LoopByDefault" type="checkbox" is="emby-checkbox" />
+                            <span>預設啟用循環播放</span>
+                        </label>
+                        <div class="fieldDescription">單首時預設單曲循環，多首主題曲時預設清單循環。</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ShuffleMultipleThemes" type="checkbox" is="emby-checkbox" />
+                            <span>多首主題曲時隨機排序播放</span>
+                        </label>
+                        <div class="fieldDescription">當作品 <code>theme-music/</code> 內有多首主題曲時，隨機決定播放順序。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DefaultVolumePercent">預設音量（0 - 100%）</label>
+                        <input id="DefaultVolumePercent" type="number" min="0" max="100" step="1" is="emby-input" required />
+                        <div class="fieldDescription">初次載入時的背景音樂音量（建議 25 - 45% 較柔和；使用者調整後會個別記住於瀏覽器）。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="FadeDurationMs">淡入／淡出過渡時間（毫秒，0 - 3000）</label>
+                        <input id="FadeDurationMs" type="number" min="0" max="3000" step="50" is="emby-input" required />
+                        <div class="fieldDescription">開始播放與離開頁面時的音量平滑過渡時間，設為 0 表示立即切換。</div>
+                    </div>
+
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="WidgetPosition">懸浮小控制元件停靠位置</label>
+                        <select id="WidgetPosition" is="emby-select" class="emby-select-withcolor emby-select">
+                            <option value="bottom-right">右下角（預設）</option>
+                            <option value="bottom-left">左下角</option>
+                        </select>
+                        <div class="fieldDescription">懸浮膠囊與收合迷你圓鈕固定顯示的螢幕角落。</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="SuppressNativeThemeSongs" type="checkbox" is="emby-checkbox" />
+                            <span>自動抑制 Jellyfin Web 原生主題曲播放</span>
+                        </label>
+                        <div class="fieldDescription">建議開啟。僅在前端清空原生 ThemeSongs 回應（不修改帳號偏好、保留主題影片），避免同時出現兩軌重音。</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AllowAudioTranscodingFallback" type="checkbox" is="emby-checkbox" />
+                            <span>允許非瀏覽器原生音訊格式回退至 Jellyfin 轉碼串流</span>
+                        </label>
+                        <div class="fieldDescription">常見 MP3/M4A/AAC/OGG/OPUS/FLAC/WAV 皆直接走外掛專屬端點串流；罕見格式（如 WMA）開啟此項後會回退使用 <code>/Audio/{id}/universal</code>。</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block">
+                            <span>儲存設定</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'c8e4a712-9b5f-4d38-a16c-5e2f90d4b831';
+
+                function clampInt(val, min, max, fallback) {
+                    var parsed = parseInt(val, 10);
+                    if (isNaN(parsed)) {
+                        return fallback;
+                    }
+                    return Math.min(max, Math.max(min, parsed));
+                }
+
+                document.querySelector('#ThemeControlConfigPage').addEventListener('pageshow', function () {
+                    var page = this;
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector('#Enabled').checked = config.Enabled !== false;
+                        page.querySelector('#AutoPlay').checked = config.AutoPlay !== false;
+                        page.querySelector('#InheritFromParent').checked = config.InheritFromParent !== false;
+                        page.querySelector('#LoopByDefault').checked = config.LoopByDefault !== false;
+                        page.querySelector('#ShuffleMultipleThemes').checked = !!config.ShuffleMultipleThemes;
+                        page.querySelector('#DefaultVolumePercent').value = typeof config.DefaultVolumePercent === 'number' ? config.DefaultVolumePercent : 35;
+                        page.querySelector('#FadeDurationMs').value = typeof config.FadeDurationMs === 'number' ? config.FadeDurationMs : 600;
+                        page.querySelector('#WidgetPosition').value = config.WidgetPosition === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+                        page.querySelector('#SuppressNativeThemeSongs').checked = config.SuppressNativeThemeSongs !== false;
+                        page.querySelector('#AllowAudioTranscodingFallback').checked = config.AllowAudioTranscodingFallback !== false;
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                document.querySelector('#ThemeControlConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var page = document.querySelector('#ThemeControlConfigPage');
+                    Dashboard.showLoadingMsg();
+
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.Enabled = page.querySelector('#Enabled').checked;
+                        config.AutoPlay = page.querySelector('#AutoPlay').checked;
+                        config.InheritFromParent = page.querySelector('#InheritFromParent').checked;
+                        config.LoopByDefault = page.querySelector('#LoopByDefault').checked;
+                        config.ShuffleMultipleThemes = page.querySelector('#ShuffleMultipleThemes').checked;
+                        config.DefaultVolumePercent = clampInt(page.querySelector('#DefaultVolumePercent').value, 0, 100, 35);
+                        config.FadeDurationMs = clampInt(page.querySelector('#FadeDurationMs').value, 0, 3000, 600);
+                        config.WidgetPosition = page.querySelector('#WidgetPosition').value === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+                        config.SuppressNativeThemeSongs = page.querySelector('#SuppressNativeThemeSongs').checked;
+                        config.AllowAudioTranscodingFallback = page.querySelector('#AllowAudioTranscodingFallback').checked;
+
+                        return ApiClient.updatePluginConfiguration(pluginId, config);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

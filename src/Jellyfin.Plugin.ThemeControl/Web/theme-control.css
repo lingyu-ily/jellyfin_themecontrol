@@ -1,0 +1,544 @@
+/* Jellyfin Theme Control - Floating Mini Control Widget */
+
+.jf-tc-root {
+    --jf-tc-accent: var(--accent-color, #00a4dc);
+    --jf-tc-bg: rgba(18, 22, 30, 0.86);
+    --jf-tc-border: rgba(255, 255, 255, 0.14);
+    --jf-tc-text: #f5f7fb;
+    --jf-tc-muted: rgba(235, 240, 250, 0.68);
+    --jf-tc-surface: rgba(255, 255, 255, 0.09);
+    --jf-tc-surface-hover: rgba(255, 255, 255, 0.16);
+    --jf-tc-bottom-offset: 20px;
+
+    position: fixed;
+    z-index: 99980;
+    bottom: var(--jf-tc-bottom-offset);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
+    color: var(--jf-tc-text);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(14px) scale(0.96);
+    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.2s ease;
+    user-select: none;
+    -webkit-user-select: none;
+    box-sizing: border-box;
+}
+
+.jf-tc-root *,
+.jf-tc-root *::before,
+.jf-tc-root *::after {
+    box-sizing: border-box;
+}
+
+.jf-tc-root.jf-tc-pos-bottom-right {
+    right: 20px;
+    left: auto;
+}
+
+.jf-tc-root.jf-tc-pos-bottom-left {
+    left: 20px;
+    right: auto;
+}
+
+.jf-tc-root.jf-tc-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+
+/* Expanded Floating Capsule */
+.jf-tc-capsule {
+    width: 336px;
+    max-width: calc(100vw - 24px);
+    padding: 12px 13px 11px;
+    border-radius: 16px;
+    background: var(--jf-tc-bg);
+    border: 1px solid var(--jf-tc-border);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(18px) saturate(1.3);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.jf-tc-root.jf-tc-collapsed .jf-tc-capsule {
+    display: none;
+}
+
+/* Header Row */
+.jf-tc-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.jf-tc-art {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: linear-gradient(135deg, rgba(0, 164, 220, 0.32), rgba(90, 62, 168, 0.36));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.jf-tc-art-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.jf-tc-art-img[hidden] {
+    display: none;
+}
+
+.jf-tc-art-fallback {
+    width: 20px;
+    height: 20px;
+    color: rgba(255, 255, 255, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.jf-tc-art-fallback[hidden] {
+    display: none;
+}
+
+.jf-tc-art-eq {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 2px 3px;
+    border-radius: 4px;
+    background: rgba(12, 15, 22, 0.72);
+    display: none;
+    align-items: flex-end;
+    gap: 1.5px;
+    height: 12px;
+}
+
+.jf-tc-root.jf-tc-playing .jf-tc-art-eq {
+    display: inline-flex;
+}
+
+.jf-tc-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.jf-tc-track-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--jf-tc-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.jf-tc-subline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1.25;
+    color: var(--jf-tc-muted);
+    min-width: 0;
+}
+
+.jf-tc-owner-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.jf-tc-track-badge {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.jf-tc-track-badge[hidden] {
+    display: none;
+}
+
+.jf-tc-status-hint {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(0, 164, 220, 0.22);
+    color: #7ee3ff;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.jf-tc-status-hint[hidden] {
+    display: none;
+}
+
+.jf-tc-header-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+/* Buttons */
+.jf-tc-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--jf-tc-muted);
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.jf-tc-btn:hover {
+    background: var(--jf-tc-surface-hover);
+    color: var(--jf-tc-text);
+}
+
+.jf-tc-btn:active {
+    transform: scale(0.93);
+}
+
+.jf-tc-btn:focus-visible {
+    outline: 2px solid var(--jf-tc-accent);
+    outline-offset: 1px;
+}
+
+.jf-tc-btn[hidden] {
+    display: none;
+}
+
+.jf-tc-btn.jf-tc-active {
+    color: var(--jf-tc-accent);
+    background: rgba(0, 164, 220, 0.14);
+}
+
+.jf-tc-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
+    pointer-events: none;
+}
+
+.jf-tc-btn-play {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--jf-tc-accent);
+    color: #ffffff;
+    box-shadow: 0 3px 12px rgba(0, 164, 220, 0.36);
+}
+
+.jf-tc-btn-play:hover {
+    background: #14b5ec;
+    color: #ffffff;
+}
+
+.jf-tc-btn-play svg {
+    width: 17px;
+    height: 17px;
+}
+
+.jf-tc-root.jf-tc-autoplay-blocked .jf-tc-btn-play {
+    animation: jf-tc-pulse 1.8s ease-in-out infinite;
+}
+
+.jf-tc-loop-one-badge {
+    position: absolute;
+    right: 3px;
+    bottom: 2px;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--jf-tc-accent);
+    pointer-events: none;
+}
+
+.jf-tc-loop-one-badge[hidden] {
+    display: none;
+}
+
+/* Progress Row */
+.jf-tc-progress-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.jf-tc-time {
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--jf-tc-muted);
+    min-width: 32px;
+    text-align: center;
+}
+
+.jf-tc-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+    margin: 0;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.jf-tc-seek {
+    flex: 1 1 auto;
+    width: 100%;
+    background: linear-gradient(
+        to right,
+        var(--jf-tc-accent) 0%,
+        var(--jf-tc-accent) var(--jf-tc-progress, 0%),
+        rgba(255, 255, 255, 0.18) var(--jf-tc-progress, 0%),
+        rgba(255, 255, 255, 0.18) 100%
+    );
+}
+
+.jf-tc-volume {
+    width: 72px;
+    flex: 0 0 72px;
+    background: linear-gradient(
+        to right,
+        var(--jf-tc-accent) 0%,
+        var(--jf-tc-accent) var(--jf-tc-volume, 35%),
+        rgba(255, 255, 255, 0.18) var(--jf-tc-volume, 35%),
+        rgba(255, 255, 255, 0.18) 100%
+    );
+}
+
+.jf-tc-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    border: none;
+    transition: transform 0.12s ease;
+}
+
+.jf-tc-range:hover::-webkit-slider-thumb {
+    transform: scale(1.16);
+}
+
+.jf-tc-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    border: none;
+}
+
+/* Bottom Controls Row */
+.jf-tc-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.jf-tc-transport {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.jf-tc-volume-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* Collapsed Mini Circular Pill */
+.jf-tc-orb {
+    display: none;
+    width: 50px;
+    height: 50px;
+    border-radius: 999px;
+    border: 1px solid var(--jf-tc-border);
+    background: var(--jf-tc-bg);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.46);
+    backdrop-filter: blur(18px) saturate(1.3);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    color: var(--jf-tc-text);
+    cursor: pointer;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.jf-tc-root.jf-tc-collapsed .jf-tc-orb {
+    display: inline-flex;
+}
+
+.jf-tc-orb:hover {
+    transform: translateY(-2px) scale(1.04);
+    border-color: rgba(0, 164, 220, 0.65);
+}
+
+.jf-tc-root.jf-tc-playing .jf-tc-orb {
+    border-color: rgba(0, 164, 220, 0.72);
+    box-shadow: 0 8px 26px rgba(0, 164, 220, 0.28), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.jf-tc-orb-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.34;
+    pointer-events: none;
+}
+
+.jf-tc-orb-bg[hidden] {
+    display: none;
+}
+
+.jf-tc-orb-icon {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.jf-tc-orb-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+
+.jf-tc-root.jf-tc-playing .jf-tc-orb-note {
+    display: none;
+}
+
+.jf-tc-orb-eq {
+    position: relative;
+    z-index: 1;
+    display: none;
+    align-items: flex-end;
+    gap: 2.5px;
+    height: 16px;
+}
+
+.jf-tc-root.jf-tc-playing .jf-tc-orb-eq {
+    display: inline-flex;
+}
+
+/* Equalizer Bars */
+.jf-tc-eq-bar {
+    width: 2.5px;
+    height: 5px;
+    border-radius: 2px;
+    background: var(--jf-tc-accent);
+    animation: jf-tc-eq-bounce 0.9s ease-in-out infinite;
+}
+
+.jf-tc-art-eq .jf-tc-eq-bar {
+    width: 2px;
+}
+
+.jf-tc-eq-bar:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.jf-tc-eq-bar:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes jf-tc-eq-bounce {
+    0%, 100% {
+        height: 4px;
+    }
+    50% {
+        height: 100%;
+    }
+}
+
+@keyframes jf-tc-pulse {
+    0%, 100% {
+        box-shadow: 0 3px 12px rgba(0, 164, 220, 0.36);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(0, 164, 220, 0.22), 0 3px 14px rgba(0, 164, 220, 0.55);
+    }
+}
+
+@media (max-width: 480px) {
+    .jf-tc-root.jf-tc-pos-bottom-right {
+        right: 12px;
+    }
+
+    .jf-tc-root.jf-tc-pos-bottom-left {
+        left: 12px;
+    }
+
+    .jf-tc-capsule {
+        width: calc(100vw - 24px);
+    }
+
+    .jf-tc-volume {
+        width: 58px;
+        flex-basis: 58px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jf-tc-root,
+    .jf-tc-btn,
+    .jf-tc-orb,
+    .jf-tc-eq-bar,
+    .jf-tc-root.jf-tc-autoplay-blocked .jf-tc-btn-play {
+        transition: none;
+        animation: none;
+    }
+
+    .jf-tc-eq-bar:nth-child(1) {
+        height: 60%;
+    }
+
+    .jf-tc-eq-bar:nth-child(2) {
+        height: 100%;
+    }
+
+    .jf-tc-eq-bar:nth-child(3) {
+        height: 45%;
+    }
+}

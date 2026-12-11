@@ -1,0 +1,20 @@
+[
+    {
+        "guid":  "c8e4a712-9b5f-4d38-a16c-5e2f90d4b831",
+        "name":  "Theme Control",
+        "description":  "Automatically plays item theme music when browsing Jellyfin detail pages with seamless series continuity and a sleek floating mini control widget.",
+        "overview":  "Automatic item theme music player with a collapsible floating mini control widget.",
+        "owner":  "lingyu-ily",
+        "category":  "General",
+        "versions":  [
+                         {
+                             "version":  "1.0.0.0",
+                             "changelog":  "Initial release of Theme Control plugin for Jellyfin 12.4.",
+                             "targetAbi":  "12.4.0.0",
+                             "sourceUrl":  "https://raw.githubusercontent.com/lingyu-ily/jellyfin_themecontrol/main/releases/jellyfin-theme-control_1.0.0.0.zip",
+                             "checksum":  "eb864786e083a23c0a3413c97525d9ef",
+                             "timestamp":  "2026-12-11T03:02:13Z"
+                         }
+                     ]
+    }
+]
