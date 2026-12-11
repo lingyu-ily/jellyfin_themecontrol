@@ -1,14 +1,14 @@
 {
   "category": "General",
-  "changelog": "Initial release of Theme Control plugin for Jellyfin 12.4 with automatic item theme playback, seamless series/season/episode continuity, native theme suppression, and a collapsible floating mini control widget.",
+  "changelog": "Fix camelCase JSON serialization for ThemeControl API DTOs, add frontend PascalCase fallback, and suppress native ThemeSongs/ThemeMedia XHR requests on Jellyfin 12.4.",
   "description": "Automatically plays item theme music when browsing Jellyfin detail pages with seamless series continuity and a sleek floating mini control widget.",
   "guid": "c8e4a712-9b5f-4d38-a16c-5e2f90d4b831",
   "name": "Theme Control",
   "overview": "Automatic item theme music player with a collapsible floating mini control widget.",
   "owner": "lingyu-ily",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-11T00:00:00Z",
-  "version": "1.0.0.0",
+  "timestamp": "2026-12-11T03:30:00Z",
+  "version": "1.0.1.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": [

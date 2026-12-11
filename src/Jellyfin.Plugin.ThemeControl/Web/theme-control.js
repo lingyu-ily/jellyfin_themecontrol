@@ -230,24 +230,170 @@
         }
     }
 
+    var THEME_SONGS_REGEX = /\/Items\/[^/]+\/ThemeSongs\/?$/i;
+    var THEME_MEDIA_REGEX = /\/Items\/[^/]+\/ThemeMedia\/?$/i;
+
+    function pickProp(obj, camelKey, pascalKey) {
+        if (!obj || typeof obj !== 'object') {
+            return undefined;
+        }
+        if (Object.prototype.hasOwnProperty.call(obj, camelKey) && obj[camelKey] !== undefined) {
+            return obj[camelKey];
+        }
+        if (Object.prototype.hasOwnProperty.call(obj, pascalKey) && obj[pascalKey] !== undefined) {
+            return obj[pascalKey];
+        }
+        return undefined;
+    }
+
+    function normalizeTrackDto(raw, fallbackIndex) {
+        if (!raw || typeof raw !== 'object') {
+            return null;
+        }
+        var id = pickProp(raw, 'id', 'Id');
+        if (!id) {
+            return null;
+        }
+        var name = pickProp(raw, 'name', 'Name');
+        var durationSeconds = pickProp(raw, 'durationSeconds', 'DurationSeconds');
+        var container = pickProp(raw, 'container', 'Container');
+        var mimeType = pickProp(raw, 'mimeType', 'MimeType');
+        var browserPlayable = pickProp(raw, 'browserPlayable', 'BrowserPlayable');
+        var trackIndex = pickProp(raw, 'trackIndex', 'TrackIndex');
+        return {
+            id: String(id),
+            name: name ? String(name) : '',
+            durationSeconds: typeof durationSeconds === 'number' && isFinite(durationSeconds) ? durationSeconds : null,
+            container: container ? String(container) : '',
+            mimeType: mimeType ? String(mimeType) : '',
+            browserPlayable: browserPlayable !== false,
+            trackIndex: typeof trackIndex === 'number' && isFinite(trackIndex) ? trackIndex : fallbackIndex
+        };
+    }
+
+    function normalizeThemeResponse(raw) {
+        if (!raw || typeof raw !== 'object') {
+            return null;
+        }
+        var rawTracks = pickProp(raw, 'tracks', 'Tracks');
+        var tracks = [];
+        if (Array.isArray(rawTracks)) {
+            for (var i = 0; i < rawTracks.length; i++) {
+                var normalizedTrack = normalizeTrackDto(rawTracks[i], i);
+                if (normalizedTrack) {
+                    tracks.push(normalizedTrack);
+                }
+            }
+        }
+        var itemId = pickProp(raw, 'itemId', 'ItemId');
+        var ownerId = pickProp(raw, 'ownerId', 'OwnerId');
+        var ownerName = pickProp(raw, 'ownerName', 'OwnerName');
+        var ownerType = pickProp(raw, 'ownerType', 'OwnerType');
+        var hasOwnerImage = pickProp(raw, 'hasOwnerImage', 'HasOwnerImage');
+        var ownerImageTag = pickProp(raw, 'ownerImageTag', 'OwnerImageTag');
+        return {
+            itemId: itemId ? String(itemId) : '',
+            ownerId: ownerId ? String(ownerId) : '',
+            ownerName: ownerName ? String(ownerName) : '',
+            ownerType: ownerType ? String(ownerType) : '',
+            hasOwnerImage: !!hasOwnerImage,
+            ownerImageTag: ownerImageTag ? String(ownerImageTag) : null,
+            tracks: tracks
+        };
+    }
+
+    function classifyNativeThemePath(pathname) {
+        if (!pathname || pathname.toLowerCase().indexOf('/themecontrol/') !== -1) {
+            return null;
+        }
+        if (THEME_SONGS_REGEX.test(pathname)) {
+            return 'songs';
+        }
+        if (THEME_MEDIA_REGEX.test(pathname)) {
+            return 'media';
+        }
+        return null;
+    }
+
+    function createEmptyThemeSongsObject(ownerId) {
+        return {
+            Items: [],
+            TotalRecordCount: 0,
+            StartIndex: 0,
+            OwnerId: ownerId || '00000000000000000000000000000000'
+        };
+    }
+
+    function stripThemeSongsFromMediaObject(data) {
+        if (!data || typeof data !== 'object') {
+            return data;
+        }
+        var copy = Object.assign({}, data);
+        var existingOwnerId = data.ThemeSongsResult && data.ThemeSongsResult.OwnerId
+            ? data.ThemeSongsResult.OwnerId
+            : '00000000000000000000000000000000';
+        copy.ThemeSongsResult = createEmptyThemeSongsObject(existingOwnerId);
+        return copy;
+    }
+
+    function stripThemeSongsFromMediaText(text) {
+        if (typeof text !== 'string' || !text) {
+            return text;
+        }
+        try {
+            var data = JSON.parse(text);
+            if (data && typeof data === 'object') {
+                return JSON.stringify(stripThemeSongsFromMediaObject(data));
+            }
+        } catch (_) {
+            // Keep original response if non-JSON
+        }
+        return text;
+    }
+
+    function fireXhrEvent(xhr, type) {
+        if (typeof xhr.dispatchEvent === 'function') {
+            var evt;
+            try {
+                evt = typeof window.Event === 'function' ? new window.Event(type) : { type: type, target: xhr };
+            } catch (_) {
+                evt = { type: type, target: xhr };
+            }
+            xhr.dispatchEvent(evt);
+            return;
+        }
+        var handler = xhr['on' + type];
+        if (typeof handler === 'function') {
+            handler.call(xhr, { type: type, target: xhr });
+        }
+    }
+
+    function clearShortCircuitedXhrProps(xhr) {
+        if (!xhr || !xhr._jfTcShortCircuited) {
+            return;
+        }
+        xhr._jfTcShortCircuited = false;
+        xhr._jfTcResponseOverridden = false;
+        var props = ['readyState', 'status', 'statusText', 'responseURL', 'responseText', 'response', 'getAllResponseHeaders', 'getResponseHeader'];
+        for (var i = 0; i < props.length; i++) {
+            try {
+                delete xhr[props[i]];
+            } catch (_) {
+                // Ignore non-configurable properties
+            }
+        }
+    }
+
     function installNativeThemeSuppressor() {
-        if (cfg.suppressNativeThemeSongs === false || !nativeFetch) {
+        if (cfg.suppressNativeThemeSongs === false) {
             return;
         }
 
-        var themeSongsRegex = /\/Items\/[^/]+\/ThemeSongs\/?$/i;
-        var themeMediaRegex = /\/Items\/[^/]+\/ThemeMedia\/?$/i;
-
-        window.fetch = function (input, init) {
-            var pathname = extractPathFromFetchInput(input);
-            if (pathname && pathname.toLowerCase().indexOf('/themecontrol/') === -1) {
-                if (themeSongsRegex.test(pathname)) {
-                    var emptySongs = JSON.stringify({
-                        Items: [],
-                        TotalRecordCount: 0,
-                        StartIndex: 0,
-                        OwnerId: '00000000000000000000000000000000'
-                    });
+        if (nativeFetch) {
+            window.fetch = function (input, init) {
+                var mode = classifyNativeThemePath(extractPathFromFetchInput(input));
+                if (mode === 'songs') {
+                    var emptySongs = JSON.stringify(createEmptyThemeSongsObject());
                     if (typeof Response === 'function') {
                         return Promise.resolve(new Response(emptySongs, {
                             status: 200,
@@ -262,7 +408,7 @@
                     });
                 }
 
-                if (themeMediaRegex.test(pathname)) {
+                if (mode === 'media') {
                     return nativeFetch(input, init).then(function (response) {
                         if (!response || !response.ok) {
                             return response;
@@ -272,15 +418,8 @@
                             try {
                                 var data = JSON.parse(text);
                                 if (data && typeof data === 'object') {
-                                    data.ThemeSongsResult = {
-                                        Items: [],
-                                        TotalRecordCount: 0,
-                                        StartIndex: 0,
-                                        OwnerId: data.ThemeSongsResult && data.ThemeSongsResult.OwnerId
-                                            ? data.ThemeSongsResult.OwnerId
-                                            : '00000000000000000000000000000000'
-                                    };
-                                    var modified = JSON.stringify(data);
+                                    var modifiedObj = stripThemeSongsFromMediaObject(data);
+                                    var modified = JSON.stringify(modifiedObj);
                                     if (typeof Response === 'function') {
                                         return new Response(modified, {
                                             status: response.status,
@@ -291,7 +430,7 @@
                                     return {
                                         ok: true,
                                         status: response.status,
-                                        json: function () { return Promise.resolve(data); },
+                                        json: function () { return Promise.resolve(modifiedObj); },
                                         text: function () { return Promise.resolve(modified); }
                                     };
                                 }
@@ -304,9 +443,184 @@
                         });
                     });
                 }
+
+                return nativeFetch(input, init);
+            };
+        }
+
+        var XHR = window.XMLHttpRequest;
+        if (!XHR || !XHR.prototype || XHR.prototype.__jfTcPatched) {
+            return;
+        }
+
+        var origOpen = XHR.prototype.open;
+        var origSend = XHR.prototype.send;
+        var origAbort = XHR.prototype.abort;
+        if (typeof origOpen !== 'function' || typeof origSend !== 'function') {
+            return;
+        }
+
+        var origResponseTextDesc = Object.getOwnPropertyDescriptor(XHR.prototype, 'responseText');
+        var origResponseDesc = Object.getOwnPropertyDescriptor(XHR.prototype, 'response');
+
+        function installXhrResponseOverride(xhr) {
+            if (xhr._jfTcResponseOverridden) {
+                return;
+            }
+            xhr._jfTcResponseOverridden = true;
+
+            if (origResponseTextDesc && typeof origResponseTextDesc.get === 'function') {
+                try {
+                    Object.defineProperty(xhr, 'responseText', {
+                        configurable: true,
+                        get: function () {
+                            var rawText = origResponseTextDesc.get.call(this);
+                            if (!this._jfTcNativeThemeMode || this.readyState !== 4 || this.status < 200 || this.status >= 300) {
+                                return rawText;
+                            }
+                            if (this._jfTcNativeThemeMode === 'songs') {
+                                return JSON.stringify(createEmptyThemeSongsObject());
+                            }
+                            if (this._jfTcNativeThemeMode === 'media') {
+                                if (this._jfTcRawText !== rawText) {
+                                    this._jfTcRawText = rawText;
+                                    this._jfTcStrippedText = stripThemeSongsFromMediaText(rawText);
+                                }
+                                return this._jfTcStrippedText;
+                            }
+                            return rawText;
+                        }
+                    });
+                } catch (_) {
+                    // Ignore if responseText cannot be overridden
+                }
             }
 
-            return nativeFetch(input, init);
+            if (origResponseDesc && typeof origResponseDesc.get === 'function') {
+                try {
+                    Object.defineProperty(xhr, 'response', {
+                        configurable: true,
+                        get: function () {
+                            var rawResp = origResponseDesc.get.call(this);
+                            if (!this._jfTcNativeThemeMode || this.readyState !== 4 || this.status < 200 || this.status >= 300) {
+                                return rawResp;
+                            }
+                            if (this.responseType === 'json') {
+                                if (this._jfTcNativeThemeMode === 'songs') {
+                                    return createEmptyThemeSongsObject();
+                                }
+                                if (this._jfTcNativeThemeMode === 'media' && rawResp && typeof rawResp === 'object') {
+                                    if (this._jfTcRawObj !== rawResp) {
+                                        this._jfTcRawObj = rawResp;
+                                        this._jfTcStrippedObj = stripThemeSongsFromMediaObject(rawResp);
+                                    }
+                                    return this._jfTcStrippedObj;
+                                }
+                                return rawResp;
+                            }
+                            if (!this.responseType || this.responseType === 'text') {
+                                if (typeof rawResp === 'string') {
+                                    if (this._jfTcNativeThemeMode === 'songs') {
+                                        return JSON.stringify(createEmptyThemeSongsObject());
+                                    }
+                                    if (this._jfTcNativeThemeMode === 'media') {
+                                        if (this._jfTcRawText !== rawResp) {
+                                            this._jfTcRawText = rawResp;
+                                            this._jfTcStrippedText = stripThemeSongsFromMediaText(rawResp);
+                                        }
+                                        return this._jfTcStrippedText;
+                                    }
+                                }
+                            }
+                            return rawResp;
+                        }
+                    });
+                } catch (_) {
+                    // Ignore if response cannot be overridden
+                }
+            }
+        }
+
+        function tryShortCircuitThemeSongsXhr(xhr) {
+            var emptyJson = JSON.stringify(createEmptyThemeSongsObject());
+            var resolvedUrl = '';
+            try {
+                resolvedUrl = new URL(String(xhr._jfTcNativeThemeUrl || ''), window.location ? window.location.origin : 'http://localhost').href;
+            } catch (_) {
+                resolvedUrl = String(xhr._jfTcNativeThemeUrl || '');
+            }
+
+            try {
+                Object.defineProperty(xhr, 'readyState', { configurable: true, get: function () { return 4; } });
+                Object.defineProperty(xhr, 'status', { configurable: true, get: function () { return 200; } });
+                Object.defineProperty(xhr, 'statusText', { configurable: true, get: function () { return 'OK'; } });
+                Object.defineProperty(xhr, 'responseURL', { configurable: true, get: function () { return resolvedUrl; } });
+                Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () { return emptyJson; } });
+                Object.defineProperty(xhr, 'response', {
+                    configurable: true,
+                    get: function () {
+                        return this.responseType === 'json' ? createEmptyThemeSongsObject() : emptyJson;
+                    }
+                });
+                Object.defineProperty(xhr, 'getAllResponseHeaders', {
+                    configurable: true,
+                    value: function () { return 'content-type: application/json; charset=utf-8\r\n'; }
+                });
+                Object.defineProperty(xhr, 'getResponseHeader', {
+                    configurable: true,
+                    value: function (name) {
+                        return name && String(name).toLowerCase() === 'content-type'
+                            ? 'application/json; charset=utf-8'
+                            : null;
+                    }
+                });
+                xhr._jfTcShortCircuited = true;
+            } catch (_) {
+                clearShortCircuitedXhrProps(xhr);
+                return false;
+            }
+
+            window.setTimeout(function () {
+                if (destroyed || xhr._jfTcAborted) {
+                    return;
+                }
+                fireXhrEvent(xhr, 'readystatechange');
+                fireXhrEvent(xhr, 'load');
+                fireXhrEvent(xhr, 'loadend');
+            }, 0);
+            return true;
+        }
+
+        XHR.prototype.__jfTcPatched = true;
+        XHR.prototype.open = function (method, url) {
+            clearShortCircuitedXhrProps(this);
+            var isGet = !method || String(method).toUpperCase() === 'GET';
+            this._jfTcNativeThemeMode = isGet ? classifyNativeThemePath(extractPathFromFetchInput(url)) : null;
+            this._jfTcNativeThemeUrl = url;
+            this._jfTcAborted = false;
+            this._jfTcRawText = null;
+            this._jfTcStrippedText = null;
+            this._jfTcRawObj = null;
+            this._jfTcStrippedObj = null;
+            return origOpen.apply(this, arguments);
+        };
+
+        if (typeof origAbort === 'function') {
+            XHR.prototype.abort = function () {
+                this._jfTcAborted = true;
+                return origAbort.apply(this, arguments);
+            };
+        }
+
+        XHR.prototype.send = function () {
+            if (!this._jfTcNativeThemeMode) {
+                return origSend.apply(this, arguments);
+            }
+            if (this._jfTcNativeThemeMode === 'songs' && tryShortCircuitThemeSongsXhr(this)) {
+                return;
+            }
+            installXhrResponseOverride(this);
+            return origSend.apply(this, arguments);
         };
     }
 
@@ -1253,15 +1567,17 @@
                 return null;
             }
             return res.json().then(function (data) {
-                themeCache[cacheKey] = { ts: Date.now(), data: data };
-                return data;
+                var normalized = normalizeThemeResponse(data);
+                themeCache[cacheKey] = { ts: Date.now(), data: normalized };
+                return normalized;
             });
         }).catch(function () {
             return null;
         });
     }
 
-    function applyResolvedThemes(itemId, data, token) {
+    function applyResolvedThemes(itemId, rawData, token) {
+        var data = normalizeThemeResponse(rawData);
         if (!data || !Array.isArray(data.tracks) || data.tracks.length === 0) {
             stopAndHide(false);
             return;

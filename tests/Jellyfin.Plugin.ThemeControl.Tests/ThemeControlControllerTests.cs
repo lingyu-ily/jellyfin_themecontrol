@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.ThemeControl.Api;
 using Jellyfin.Plugin.ThemeControl.Configuration;
@@ -127,6 +128,76 @@ public sealed class ThemeControlControllerTests
         var result = await controller.StreamThemeSong(SampleThemeId);
         Assert.IsType<NotFoundResult>(result);
         service.Verify(s => s.ResolveThemeStream(It.IsAny<Guid>(), It.IsAny<User?>()), Times.Never);
+    }
+
+    [Fact]
+    public void Dtos_SerializeAsCamelCaseUnderDefaultPascalCaseJsonOptions()
+    {
+        // Jellyfin's ASP.NET Core MVC serializer defaults to PascalCase (PropertyNamingPolicy = null).
+        // Explicit [JsonPropertyName] attributes ensure our API endpoints still emit camelCase keys.
+        var pascalCaseOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = null
+        };
+
+        var themesDto = new ItemThemesResponseDto(
+            ItemId: SampleItemId.ToString("N"),
+            OwnerId: SampleItemId.ToString("N"),
+            OwnerName: "86",
+            OwnerType: "Series",
+            HasOwnerImage: true,
+            OwnerImageTag: "tag123",
+            Tracks:
+            [
+                new ThemeTrackDto(SampleThemeId.ToString("N"), "OP1", 90.12, "mp3", "audio/mpeg", true, 0)
+            ]);
+
+        using (var themesDoc = JsonDocument.Parse(JsonSerializer.Serialize(themesDto, pascalCaseOptions)))
+        {
+            var root = themesDoc.RootElement;
+            Assert.Equal(SampleItemId.ToString("N"), root.GetProperty("itemId").GetString());
+            Assert.Equal(SampleItemId.ToString("N"), root.GetProperty("ownerId").GetString());
+            Assert.Equal("86", root.GetProperty("ownerName").GetString());
+            Assert.Equal("Series", root.GetProperty("ownerType").GetString());
+            Assert.True(root.GetProperty("hasOwnerImage").GetBoolean());
+            Assert.Equal("tag123", root.GetProperty("ownerImageTag").GetString());
+            Assert.False(root.TryGetProperty("Tracks", out _));
+
+            var track = Assert.Single(root.GetProperty("tracks").EnumerateArray());
+            Assert.Equal(SampleThemeId.ToString("N"), track.GetProperty("id").GetString());
+            Assert.Equal("OP1", track.GetProperty("name").GetString());
+            Assert.Equal(90.12, track.GetProperty("durationSeconds").GetDouble());
+            Assert.Equal("mp3", track.GetProperty("container").GetString());
+            Assert.Equal("audio/mpeg", track.GetProperty("mimeType").GetString());
+            Assert.True(track.GetProperty("browserPlayable").GetBoolean());
+            Assert.Equal(0, track.GetProperty("trackIndex").GetInt32());
+            Assert.False(track.TryGetProperty("Id", out _));
+        }
+
+        var configDto = new ThemeControlClientConfigDto(
+            Enabled: true,
+            AutoPlay: true,
+            InheritFromParent: true,
+            DefaultVolumePercent: 35,
+            LoopByDefault: true,
+            ShuffleMultipleThemes: false,
+            FadeDurationMs: 600,
+            WidgetPosition: "bottom-right",
+            SuppressNativeThemeSongs: true,
+            AllowAudioTranscodingFallback: true,
+            BaseUrl: "/jf",
+            ServerId: "srv-1");
+
+        using (var configDoc = JsonDocument.Parse(JsonSerializer.Serialize(configDto, pascalCaseOptions)))
+        {
+            var root = configDoc.RootElement;
+            Assert.True(root.GetProperty("enabled").GetBoolean());
+            Assert.Equal(35, root.GetProperty("defaultVolumePercent").GetInt32());
+            Assert.Equal("bottom-right", root.GetProperty("widgetPosition").GetString());
+            Assert.Equal("/jf", root.GetProperty("baseUrl").GetString());
+            Assert.Equal("srv-1", root.GetProperty("serverId").GetString());
+            Assert.False(root.TryGetProperty("Enabled", out _));
+        }
     }
 
     private static ThemeControlController CreateController(

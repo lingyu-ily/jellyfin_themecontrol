@@ -314,8 +314,102 @@ function createHarness(options = {}) {
         text: async () => JSON.stringify({ tracks: [] })
     }));
 
+    const xhrCalls = [];
+    const xhrHandler = options.xhrHandler || (() => ({
+        status: 200,
+        statusText: 'OK',
+        body: '{}'
+    }));
+
+    class MockXMLHttpRequest {
+        constructor() {
+            this.readyState = 0;
+            this.status = 0;
+            this.statusText = '';
+            this.responseType = '';
+            this.responseURL = '';
+            this._rawText = '';
+            this._rawJson = null;
+            this._method = 'GET';
+            this._url = '';
+            this._listeners = new Map();
+            this.onreadystatechange = null;
+            this.onload = null;
+            this.onloadend = null;
+        }
+
+        get responseText() {
+            return this._rawText;
+        }
+
+        get response() {
+            return this.responseType === 'json' ? this._rawJson : this._rawText;
+        }
+
+        open(method, url) {
+            this._method = method;
+            this._url = url;
+            this.readyState = 1;
+        }
+
+        send(body) {
+            xhrCalls.push({ method: this._method, url: this._url, body });
+            const res = xhrHandler(this._method, this._url, body) || { status: 200, statusText: 'OK', body: '{}' };
+            this.status = typeof res.status === 'number' ? res.status : 200;
+            this.statusText = res.statusText || 'OK';
+            this.responseURL = String(this._url || '');
+            if (typeof res.body === 'string') {
+                this._rawText = res.body;
+                try {
+                    this._rawJson = JSON.parse(res.body);
+                } catch (_) {
+                    this._rawJson = null;
+                }
+            } else {
+                this._rawJson = res.body;
+                this._rawText = JSON.stringify(res.body);
+            }
+            this.readyState = 4;
+            this.dispatchEvent({ type: 'readystatechange', target: this });
+            this.dispatchEvent({ type: 'load', target: this });
+            this.dispatchEvent({ type: 'loadend', target: this });
+        }
+
+        abort() {
+            this.readyState = 0;
+        }
+
+        addEventListener(type, fn) {
+            if (!this._listeners.has(type)) this._listeners.set(type, []);
+            this._listeners.get(type).push(fn);
+        }
+
+        dispatchEvent(evt) {
+            const eventObj = typeof evt === 'string' ? { type: evt, target: this } : evt;
+            const onHandler = this['on' + eventObj.type];
+            if (typeof onHandler === 'function') {
+                onHandler.call(this, eventObj);
+            }
+            const list = this._listeners.get(eventObj.type) || [];
+            for (const fn of list) {
+                fn.call(this, eventObj);
+            }
+        }
+
+        getAllResponseHeaders() {
+            return 'content-type: application/json; charset=utf-8\r\n';
+        }
+
+        getResponseHeader(name) {
+            return name && String(name).toLowerCase() === 'content-type'
+                ? 'application/json; charset=utf-8'
+                : null;
+        }
+    }
+
     const windowObj = {
         document,
+        XMLHttpRequest: MockXMLHttpRequest,
         location: {
             origin: 'http://localhost:8096',
             pathname: '/web/index.html',
@@ -386,6 +480,7 @@ function createHarness(options = {}) {
         document,
         storageMap,
         fetchCalls,
+        xhrCalls,
         getAudio: () => createdAudio,
         getWidget: () => document.getElementById('jf-theme-control-widget'),
         getApi: () => windowObj.__JELLYFIN_THEMECONTROL_API__,
@@ -664,6 +759,137 @@ test('native Jellyfin ThemeSongs and ThemeMedia requests are suppressed while pr
     assert.equal(mediaJson.ThemeSongsResult.Items.length, 0);
     assert.equal(mediaJson.ThemeVideosResult.Items.length, 1);
     assert.equal(mediaJson.ThemeVideosResult.Items[0].Id, 'native-video');
+
+    h.getApi().destroy();
+});
+
+test('PascalCase API payload from Jellyfin MVC still renders floating widget and plays theme', async () => {
+    const h = createHarness({
+        initialHash: '#/details?id=08733df2b7d5611dd9e6cc24375e4d50&context=tvshows',
+        fetchHandler: async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                ItemId: '08733df2b7d5611dd9e6cc24375e4d50',
+                OwnerId: '08733df2b7d5611dd9e6cc24375e4d50',
+                OwnerName: '86－不存在的戰區－',
+                OwnerType: 'Series',
+                HasOwnerImage: true,
+                OwnerImageTag: '8dc7125b8ded518',
+                Tracks: [
+                    {
+                        Id: '5ee2ae5fd9d19177120c4b596e8808d5',
+                        Name: '86-ED1-NCBD1080__30',
+                        DurationSeconds: 88.08,
+                        Container: 'mp3',
+                        MimeType: 'audio/mpeg',
+                        BrowserPlayable: true,
+                        TrackIndex: 0
+                    },
+                    {
+                        Id: '744ace3127b13abe67956c2cf1dec421',
+                        Name: '86-OP1-NCBD1080__30',
+                        DurationSeconds: 90.12,
+                        Container: 'wma',
+                        MimeType: 'audio/x-ms-wma',
+                        BrowserPlayable: false,
+                        TrackIndex: 1
+                    }
+                ]
+            })
+        })
+    });
+
+    await flushMicrotasks();
+
+    const audio = h.getAudio();
+    const widget = h.getWidget();
+    assert.equal(widget.classList.contains('jf-tc-visible'), true);
+    assert.equal(widget.classList.contains('jf-tc-playing'), true);
+    assert.equal(audio.paused, false);
+    assert.match(audio.src, /\/ThemeControl\/Stream\/5ee2ae5fd9d19177120c4b596e8808d5\?ApiKey=tok-abc$/);
+    assert.equal(widget.querySelector('.jf-tc-track-title').textContent, '86-ED1-NCBD1080__30');
+    assert.equal(widget.querySelector('.jf-tc-owner-name').textContent, '86－不存在的戰區－');
+    assert.equal(widget.querySelector('.jf-tc-track-badge').textContent, '1 / 2');
+    assert.equal(widget.querySelector('.jf-tc-art-img').hidden, false);
+    assert.match(widget.querySelector('.jf-tc-art-img').src, /\/Items\/08733df2b7d5611dd9e6cc24375e4d50\/Images\/Primary\?maxWidth=96&tag=8dc7125b8ded518/);
+
+    // Next track has BrowserPlayable: false -> must respect boolean false and use transcoding fallback
+    widget.querySelector('.jf-tc-btn-next').click();
+    assert.equal(widget.querySelector('.jf-tc-track-title').textContent, '86-OP1-NCBD1080__30');
+    assert.match(audio.src, /\/Audio\/744ace3127b13abe67956c2cf1dec421\/universal\?/);
+
+    h.getApi().destroy();
+});
+
+test('XMLHttpRequest native ThemeSongs and ThemeMedia requests are suppressed while preserving ThemeVideosResult and unrelated XHRs', async () => {
+    const h = createHarness({
+        initialHash: '#/home',
+        xhrHandler: (_method, url) => {
+            if (String(url).includes('/ThemeMedia')) {
+                return {
+                    status: 200,
+                    statusText: 'OK',
+                    body: {
+                        ThemeSongsResult: { Items: [{ Id: 'native-song-1' }, { Id: 'native-song-2' }], TotalRecordCount: 2, OwnerId: 'series-86' },
+                        ThemeVideosResult: { Items: [{ Id: 'native-video-1' }], TotalRecordCount: 1, OwnerId: 'series-86' },
+                        SoundtrackSongsResult: { Items: [], TotalRecordCount: 0 }
+                    }
+                };
+            }
+            if (String(url).includes('/Users/Me')) {
+                return { status: 200, statusText: 'OK', body: { Name: 'Guest' } };
+            }
+            return { status: 200, statusText: 'OK', body: {} };
+        }
+    });
+
+    // 1. XHR /ThemeSongs (text responseType) short-circuits without hitting network
+    const songsTextXhr = new h.window.XMLHttpRequest();
+    let songsTextLoaded = false;
+    songsTextXhr.onload = () => { songsTextLoaded = true; };
+    songsTextXhr.open('GET', '/Items/series-86/ThemeSongs?inheritFromParent=true');
+    songsTextXhr.send();
+    await flushMicrotasks();
+    assert.equal(songsTextLoaded, true);
+    assert.equal(songsTextXhr.status, 200);
+    assert.equal(JSON.parse(songsTextXhr.responseText).Items.length, 0);
+    assert.equal(h.xhrCalls.length, 0, 'ThemeSongs XHR should be short-circuited');
+
+    // 2. XHR /ThemeSongs (json responseType)
+    const songsJsonXhr = new h.window.XMLHttpRequest();
+    songsJsonXhr.responseType = 'json';
+    songsJsonXhr.open('GET', '/Items/series-86/ThemeSongs?inheritFromParent=true');
+    songsJsonXhr.send();
+    await flushMicrotasks();
+    assert.equal(songsJsonXhr.status, 200);
+    assert.equal(songsJsonXhr.response.Items.length, 0);
+    assert.equal(songsJsonXhr.response.TotalRecordCount, 0);
+
+    // 3. XHR /ThemeMedia (text responseType) strips ThemeSongsResult and preserves ThemeVideosResult
+    const mediaTextXhr = new h.window.XMLHttpRequest();
+    mediaTextXhr.open('GET', '/Items/series-86/ThemeMedia?userId=u1&inheritFromParent=true');
+    mediaTextXhr.send();
+    const mediaTextData = JSON.parse(mediaTextXhr.responseText);
+    assert.equal(mediaTextData.ThemeSongsResult.Items.length, 0);
+    assert.equal(mediaTextData.ThemeSongsResult.OwnerId, 'series-86');
+    assert.equal(mediaTextData.ThemeVideosResult.Items.length, 1);
+    assert.equal(mediaTextData.ThemeVideosResult.Items[0].Id, 'native-video-1');
+
+    // 4. XHR /ThemeMedia (json responseType) strips ThemeSongsResult and preserves ThemeVideosResult
+    const mediaJsonXhr = new h.window.XMLHttpRequest();
+    mediaJsonXhr.responseType = 'json';
+    mediaJsonXhr.open('GET', '/Items/series-86/ThemeMedia?userId=u1&inheritFromParent=true');
+    mediaJsonXhr.send();
+    assert.equal(mediaJsonXhr.response.ThemeSongsResult.Items.length, 0);
+    assert.equal(mediaJsonXhr.response.ThemeVideosResult.Items.length, 1);
+    assert.equal(mediaJsonXhr.response.ThemeVideosResult.Items[0].Id, 'native-video-1');
+
+    // 5. Unrelated XHR passes through completely untouched
+    const userXhr = new h.window.XMLHttpRequest();
+    userXhr.open('GET', '/Users/Me');
+    userXhr.send();
+    assert.equal(JSON.parse(userXhr.responseText).Name, 'Guest');
 
     h.getApi().destroy();
 });

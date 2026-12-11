@@ -8,6 +8,14 @@
         "category":  "General",
         "versions":  [
                          {
+                             "version":  "1.0.1.0",
+                             "changelog":  "Fix camelCase JSON serialization for ThemeControl API DTOs, add frontend PascalCase fallback, and suppress native ThemeSongs/ThemeMedia XHR requests on Jellyfin 12.4.",
+                             "targetAbi":  "12.4.0.0",
+                             "sourceUrl":  "https://raw.githubusercontent.com/lingyu-ily/jellyfin_themecontrol/main/releases/jellyfin-theme-control_1.0.1.0.zip",
+                             "checksum":  "523440b54f96c833e58753d22f027787",
+                             "timestamp":  "2026-12-11T03:32:43Z"
+                         },
+                         {
                              "version":  "1.0.0.0",
                              "changelog":  "Initial release of Theme Control plugin for Jellyfin 12.4.",
                              "targetAbi":  "12.4.0.0",
